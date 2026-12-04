@@ -1,0 +1,6 @@
+__pycache__/
+venv/
+*.pyc
+log_*.txt
+fin.txt
+pdf_pages/
