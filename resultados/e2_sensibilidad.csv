@@ -1,0 +1,25 @@
+factor,p,cap,estado,km_medio,abiertas
+1.1,3,2940072,Optimal,4.158519291490893,Kennedy|Suba|Ciudad Bolivar
+1.1,4,2205054,Optimal,3.592479742700724,Kennedy|Engativa|Suba|Ciudad Bolivar
+1.1,5,1764043,Optimal,3.0710697403447265,Tunjuelito|Kennedy|Engativa|Suba|Ciudad Bolivar
+1.1,6,1470036,Optimal,2.736073361899348,Kennedy|Engativa|Suba|Barrios Unidos|Rafael Uribe Uribe|Ciudad Bolivar
+1.1,7,1260031,Optimal,2.0484605959671356,Bosa|Kennedy|Engativa|Suba|Barrios Unidos|Rafael Uribe Uribe|Ciudad Bolivar
+1.1,8,1102527,Infeasible,,
+1.2,3,3207351,Optimal,4.158519291490893,Kennedy|Suba|Ciudad Bolivar
+1.2,4,2405513,Optimal,3.4403092548317633,Kennedy|Engativa|Suba|Ciudad Bolivar
+1.2,5,1924410,Optimal,2.6401956709432657,Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.2,6,1603675,Optimal,2.4948916357724604,Bosa|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.2,7,1374579,Optimal,1.7456246704046152,Usaquen|Bosa|Kennedy|Engativa|Suba|Rafael Uribe Uribe|Ciudad Bolivar
+1.2,8,1202757,Optimal,1.5578189139177367,Usaquen|Usme|Bosa|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.5,3,4009188,Optimal,4.158519291490893,Kennedy|Suba|Ciudad Bolivar
+1.5,4,3006891,Optimal,3.3584057076023948,Kennedy|Suba|Antonio Narino|Ciudad Bolivar
+1.5,5,2405513,Optimal,2.578678523481164,Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.5,6,2004594,Optimal,2.0894640989672584,Usaquen|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.5,7,1718224,Optimal,1.5938811239085864,Usaquen|Bosa|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.5,8,1503446,Optimal,1.2259638101959998,Usaquen|Usme|Bosa|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+2.0,3,5345585,Optimal,4.158519291490893,Kennedy|Suba|Ciudad Bolivar
+2.0,4,4009188,Optimal,3.3584057076023948,Kennedy|Suba|Antonio Narino|Ciudad Bolivar
+2.0,5,3207351,Optimal,2.578678523481164,Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+2.0,6,2672792,Optimal,2.028433775968826,Usaquen|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+2.0,7,2290965,Optimal,1.5938811239085864,Usaquen|Bosa|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+2.0,8,2004594,Optimal,1.1665414006675234,Usaquen|Usme|Bosa|Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar

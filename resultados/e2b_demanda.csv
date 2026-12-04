@@ -1,0 +1,7 @@
+escala_demanda,estado,t,optimo_probado,km_medio,abiertas
+0.8,Optimal,0.05037549999997282,True,2.578678523481164,Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+0.9,Optimal,0.12508189999971364,True,2.639708846479596,Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.0,Optimal,0.10098549999929674,True,2.6401956709432657,Kennedy|Engativa|Suba|Antonio Narino|Ciudad Bolivar
+1.1,Optimal,0.3849897999998575,True,3.071069740344727,Tunjuelito|Kennedy|Engativa|Suba|Ciudad Bolivar
+1.2,Not Solved,60.032575299999735,False,,
+1.3,Infeasible,0.044911900000442984,False,,
