@@ -1,0 +1,372 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+\usepackage{cite}
+
+\begin{document}
+
+\title{Localización de puntos de vacunación en Bogotá: comparación de un modelo $p$-mediana capacitado resuelto con programación entera exacta y con recocido simulado}
+
+\author{\IEEEauthorblockN{Yamid Alfonso González Torres, Laura Vanesa Álvarez Lafont, Juan David Buitrago Salazar, Rafael Otero Erazo}
+\IEEEauthorblockA{Departamento de Ingeniería de Sistemas e Industrial, Universidad Nacional de Colombia, Sede Bogotá\\
+Optimización 2026-2S, Grupo 5\\
+Diciembre de 2026}}
+
+\maketitle
+
+\begin{abstract}
+Se estudia la elección de los puntos de vacunación entre las 20 localidades de Bogotá como un problema $p$-mediana capacitado con asignación única: se decide qué localidades albergan un punto y a cuál se asigna la población de cada una, minimizando la distancia ponderada por población sin exceder la capacidad de cada punto. El modelo entero se resuelve de forma exacta con Branch \& Bound (PuLP y CBC) y de forma aproximada con recocido simulado (SA) de vecindario de intercambio y asignación voraz. En las 20 localidades el método exacto obtiene el óptimo en menos de 0,4~s, y el SA, con 20 corridas por caso, coincide con el óptimo en 2 de 6 valores de $p$ y queda entre 1,2~\% y 5,6~\% por encima en los demás. Un diagnóstico muestra que esa pérdida viene de la asignación voraz y no de la búsqueda. En instancias sintéticas de hasta 200 clientes y con un límite de 60~s, el método exacto no fue superado por el SA en ninguna instancia: obtuvo el óptimo probado hasta 100 clientes y la mejor solución conocida hasta 200. El análisis de sensibilidad a $p$, a la capacidad y a la demanda muestra que Kennedy, Suba y Ciudad Bolívar abren en las 23 configuraciones factibles, y que bajar la holgura de capacidad cambia la decisión y encarece la solución hasta en 16~\%. Los resultados difieren de lo que reporta parte de la literatura, que atribuye ventaja a las metaheurísticas en instancias grandes.
+\end{abstract}
+
+\begin{IEEEkeywords}
+localización de instalaciones, $p$-mediana capacitada, programación entera, recocido simulado, vacunación
+\end{IEEEkeywords}
+
+\section{Introducción}
+Ubicar instalaciones de salud es una decisión de largo plazo y costosa de revertir: una vez construido o dotado un punto de atención, mover su ubicación implica reinversión y perturba el acceso de la población. En una ciudad como Bogotá, con más de ocho millones de habitantes repartidos en 20 localidades de tamaños muy distintos, la elección de dónde instalar un número limitado de puntos de vacunación determina cuánto debe desplazarse en promedio cada persona.
+
+El problema se formaliza como una $p$-mediana capacitada: de un conjunto de sitios candidatos se eligen $p$ para abrir y cada punto de demanda se asigna a uno de ellos, con el fin de minimizar la distancia total ponderada por demanda, respetando la capacidad de cada punto abierto. Es un problema NP-difícil, y por eso se resuelve tanto con programación entera exacta como con metaheurísticas \cite{Yang2021,Gonzalez2025}.
+
+Este trabajo compara dos métodos del curso sobre el mismo modelo: programación lineal entera exacta con Branch \& Bound (unidad 6) y recocido simulado (unidad 8). El análisis de sensibilidad (unidad 4) varía $p$, la capacidad y la escala de la demanda. Las contribuciones son tres: (i) una formulación completa y reproducible para las 20 localidades de Bogotá; (ii) una comparación en la misma instancia de calidad, tiempo y facilidad de uso, incluida una prueba en instancias sintéticas de hasta 200 clientes; y (iii) un diagnóstico que separa el error del SA debido a la búsqueda del debido a la asignación voraz.
+
+\section{Trabajos relacionados}
+La literatura revisada, resumida en la matriz del Anexo A, se agrupa en tres ideas.
+
+\emph{Modelos de localización con capacidad.} Los problemas de localización capacitada aparecen en residuos sólidos \cite{Gonzalez2025}, redes de almacenes con varios proveedores y capacidades distintas, que generaliza la $p$-mediana capacitada \cite{Yang2021}, localización de hubs \cite{Bhattacharjee2023}, estaciones de patinetes \cite{Yue2024}, localización-ruteo verde \cite{Alamatsaz2022}, localización-inventario-ruteo \cite{Hiassat2017} y estaciones de carga para vehículos eléctricos \cite{Kadri2020}. En casi todos, el modelo exacto sirve de referencia.
+
+\emph{Exacto frente a metaheurística.} Varios trabajos reportan que el solver exacto se queda corto cuando crece la instancia. Gonz\'alez et al. \cite{Gonzalez2025} comparan un modelo MILP resuelto con Gurobi (límite de 2~h) contra algoritmos genéticos y recocido simulado, con instancias de hasta 163 puntos, y concluyen que las metaheurísticas dan soluciones factibles donde el modelo exacto no es aplicable. Yang et al. \cite{Yang2021} reportan que un algoritmo bi-nivel logra 1028,09~km en 21\,525~s, mientras Gurobi solo queda en 1043,84~km con brecha de 8,46~\% a 8,83~\% tras 30\,000 a 100\,000~s. Yakici y Karatas \cite{Yakici2025} informan que en 9 de 12 instancias el exacto no halló solución factible en 2 a 3~h y que la heurística tardó entre 0,1 y 0,4~h. Otros trabajos matizan ese resultado: en \cite{Yue2024} Gurobi obtiene el mejor objetivo y un método aprendido queda cerca y es más de 20 veces más rápido, y en \cite{Hiassat2017} la brecha del algoritmo genético es alta en instancias pequeñas y baja en medianas. Lei et al. \cite{Lei2026} informan que un método voraz de dos etapas reduce 66~\% el tiempo frente a Gurobi con brecha menor a 3~\%.
+
+\emph{Incertidumbre y sensibilidad.} Los modelos robustos y estocásticos \cite{Lei2026,Alamatsaz2022,Kadri2020} incluyen análisis de sensibilidad de los parámetros clave, que es lo que pide también este proyecto.
+
+\emph{Vacío.} Los trabajos citados enfrentan solvers comerciales (CPLEX, Gurobi) a metaheurísticas y reportan ventajas de estas cuando el exacto se agota con límites de horas. Falta evidencia con un solver de código abierto, un límite de tiempo corto y una metaheurística simple, que es el escenario de un equipo con herramientas gratuitas. La pregunta de este artículo es: en una $p$-mediana capacitada de tamaño moderado, ¿a partir de qué tamaño el recocido simulado supera al exacto, y qué decisión cambia al mover los parámetros?
+
+\section{Formulación}
+\subsection{Datos}
+Sea $I$ el conjunto de las 20 localidades, que son a la vez puntos de demanda y sitios candidatos. La demanda $w_i$ es la población de la localidad $i$ y $d_{ij}$ es la distancia en kilómetros entre los puntos de referencia de $i$ y $j$, calculada con la fórmula de Haversine.
+
+La población por localidad se tomó de la tabla de localidades de Bogotá de Wikipedia, que a su vez cita a El Espectador; suma 8\,018\,377 personas. Las coordenadas son las que Wikipedia publica para cada localidad, que son puntos de referencia y no centroides geométricos. Estos datos no se contrastaron con las proyecciones oficiales del DANE, por lo que los resultados numéricos ilustran el método y no deben leerse como cifras oficiales. Sumapaz (6\,529 habitantes), de carácter rural, queda a unos 50~km o más de las demás y por su baja población nunca abre un punto.
+
+La capacidad de cada punto es $Q=f\,W/p$, con $W=\sum_i w_i$ y un factor de holgura $f$ (valor base $f=1{,}2$). Es un supuesto del grupo: ninguna fuente fija la capacidad de un punto de vacunación.
+
+\subsection{Modelo}
+Variables: $y_j\in\{0,1\}$ vale 1 si se abre un punto en $j$; $x_{ij}\in\{0,1\}$ vale 1 si la localidad $i$ se asigna a $j$.
+\begin{align}
+\min\ & \sum_{i\in I}\sum_{j\in I} w_i\,d_{ij}\,x_{ij} \label{eq:obj}\\
+\text{s.a.}\ & \sum_{j\in I} x_{ij}=1 && \forall i\in I \label{eq:asig}\\
+& \sum_{i\in I} w_i\,x_{ij}\le Q\,y_j && \forall j\in I \label{eq:cap}\\
+& x_{ij}\le y_j && \forall i,j\in I \label{eq:lig}\\
+& \sum_{j\in I} y_j=p \label{eq:card}\\
+& x_{ij},\,y_j\in\{0,1\}.\notag
+\end{align}
+La función \eqref{eq:obj} es la distancia total ponderada. La restricción \eqref{eq:asig} asigna cada localidad a un solo punto, \eqref{eq:cap} respeta la capacidad, \eqref{eq:lig} impide asignar a un sitio cerrado (redundante en el modelo entero pero fortalece la relajación lineal) y \eqref{eq:card} fija el número de puntos. Se reporta la distancia media ponderada, que es el objetivo dividido por $W$.
+
+\subsection{Tamaño del modelo}
+Con $n=|I|$ puntos, el modelo tiene $n^2+n$ variables binarias y $2n+n^2+1$ restricciones. Para las 20 localidades son 420 variables y 441 restricciones. Para la instancia sintética más grande ($n=200$) son 40\,200 variables y 40\,401 restricciones, un crecimiento cuadrático que explica por qué el tiempo del método exacto aumenta con $n$ más rápido que el del SA, cuyo costo por iteración depende de $n\cdot p$.
+
+\section{Métodos de solución}
+\subsection{Fundamentos}
+\emph{Branch \& Bound.} El método parte de la relajación lineal del modelo, que da una cota inferior del óptimo entero. Si la solución relajada tiene variables fraccionarias, se ramifica sobre una de ellas (por ejemplo, $y_j=0$ frente a $y_j=1$) y se resuelve la relajación de cada subproblema. Un subproblema se poda cuando su relajación es infactible, cuando su cota supera la mejor solución entera conocida o cuando su solución ya es entera \cite{Wolsey2020}. Cuanto más ajustada es la relajación, menos nodos se exploran, y por eso se incluyen las restricciones \eqref{eq:lig}, redundantes en el modelo entero pero útiles en el lineal.
+
+\emph{Recocido simulado.} Kirkpatrick et al. \cite{Kirkpatrick1983} proponen aplicar a la optimización combinatoria el criterio de Metropolis de la mecánica estadística: un movimiento que empeora el objetivo en $\Delta$ se acepta con probabilidad $e^{-\Delta/T}$, donde la temperatura $T$ disminuye con el tiempo. Con $T$ alta el método explora y puede salir de óptimos locales; con $T$ baja se comporta como una búsqueda local. A diferencia de Branch \& Bound, no entrega cotas, y la calidad depende del calendario de enfriamiento y del vecindario \cite{Talbi2009}.
+
+\subsection{Programación entera exacta}
+El modelo se resuelve con Branch \& Bound sobre la relajación lineal \cite{Wolsey2020}, con PuLP~2.9 y el solver CBC (que añade planos de corte), con tolerancia de brecha relativa cero. Da el óptimo probado o, si se agota el límite de tiempo, la mejor solución entera encontrada. La relajación lineal (con $x$ y $y$ continuas) da una cota inferior y, mediante el dual de \eqref{eq:card}, un precio sombra del número de puntos.
+
+\subsection{Recocido simulado}
+El SA \cite{Kirkpatrick1983,Talbi2009} trabaja sobre el conjunto de $p$ localidades abiertas. El vecindario es el intercambio: se cierra un punto abierto elegido al azar y se abre uno cerrado. Para evaluar un conjunto, la demanda se asigna de forma voraz: las localidades se recorren de mayor a menor población y cada una va al punto abierto más cercano con capacidad residual suficiente; si ninguno cabe, va al de mayor holgura y el exceso se penaliza con $10\max_{ij} d_{ij}$ por unidad de demanda. Los parámetros son: temperatura inicial que acepta el 80~\% de los empeoramientos típicos (promedio de 40 movimientos aleatorios), enfriamiento geométrico con $\alpha=0{,}95$, $\max(50,3n)$ movimientos por nivel, parada cuando $T<10^{-3}T_0$ o al llegar al límite de tiempo. Se hacen 20 corridas por caso en las 20 localidades y 5 en las instancias sintéticas. El procedimiento es el siguiente:
+\begin{enumerate}
+\item Elegir al azar un conjunto inicial de $p$ localidades abiertas $S$ y calcular su costo penalizado $f(S)$ con la asignación voraz.
+\item Fijar $T\leftarrow T_0$, calibrada con 40 movimientos aleatorios.
+\item Repetir $L=\max(50,3n)$ veces: cerrar un punto de $S$ al azar y abrir uno cerrado para formar $S'$; calcular $f(S')$; aceptar $S'$ si $f(S')\le f(S)$ o, si no, con probabilidad $e^{-(f(S')-f(S))/T}$; guardar la mejor solución según $f$.
+\item Hacer $T\leftarrow 0{,}95\,T$. Si $T\ge 10^{-3}T_0$ y no se agotó el tiempo, volver al paso 3; si no, devolver la mejor solución.
+\end{enumerate}
+
+\subsection{Implementación}
+Todo el código está en Python~3.12 con NumPy y PuLP, y se ejecutó en un equipo de escritorio con Windows~11; los tiempos son relativos entre métodos y no absolutos.
+
+\section{Resultados}
+\subsection{Las 20 localidades de Bogotá}
+La Tabla~\ref{tab:bogota} compara los dos métodos con $f=1{,}2$. El método exacto probó optimalidad en todos los casos y nunca tardó más de 0,4~s. El SA tardó cerca de 1,2~s por corrida. El SA fue determinista en la práctica: las 20 corridas de cada $p$ dieron el mismo valor objetivo, de modo que la variabilidad entre semillas no explica la brecha.
+
+La Tabla~\ref{tab:conj} muestra los conjuntos óptimos y la Fig.~\ref{fig:mapa}, el caso $p=5$. Los conjuntos óptimos no son anidados: al pasar de $p=6$ a $p=7$ sale Antonio Nariño y entran Usaquén y Rafael Uribe Uribe, y de $p=7$ a $p=8$ sale Rafael Uribe Uribe y entran Usme y Antonio Nariño. Esto significa que no se puede construir la red de manera incremental sin perder el óptimo, y es una razón para resolver el problema completo en cada $p$ en vez de agregar un punto a la vez.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/fig_mapa.png}
+\caption{Localidades con punto abierto (rojo) en el óptimo con $p=5$ y $f=1{,}2$. El tamaño de cada círculo es proporcional a la población.}
+\label{fig:mapa}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Localidades abiertas en el óptimo según $p$ ($f=1{,}2$).}
+\label{tab:conj}
+\footnotesize
+\begin{tabular}{@{}rl@{}}
+\toprule
+$p$ & Localidades abiertas \\
+\midrule
+3 & Kennedy, Suba, Ciudad Bolívar \\
+4 & Kennedy, Engativá, Suba, Ciudad Bolívar \\
+5 & Kennedy, Engativá, Suba, Antonio Nariño, Ciudad Bolívar \\
+6 & Bosa, Kennedy, Engativá, Suba, Antonio Nariño, Ciudad Bolívar \\
+7 & Usaquén, Bosa, Kennedy, Engativá, Suba, Rafael Uribe Uribe, Ciudad Bolívar \\
+8 & Usaquén, Usme, Bosa, Kennedy, Engativá, Suba, Antonio Nariño, Ciudad Bolívar \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Exacto frente a SA, 20 localidades, $f=1{,}2$. Distancia media ponderada en km. ``Mismo conjunto'': corridas del SA que abren las mismas localidades que el óptimo.}
+\label{tab:bogota}
+\small
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$p$ & Exacto & $t_\text{ex}$ (s) & SA (prom.) & Brecha (\%) & Mismo conj. \\
+\midrule
+3 & 4,159 & 0,05 & 4,159 & 0,0 & 20/20 \\
+4 & 3,440 & 0,26 & 3,634 & 5,6 & 0/20 \\
+5 & 2,640 & 0,10 & 2,640 & 0,0 & 20/20 \\
+6 & 2,495 & 0,23 & 2,525 & 1,2 & 20/20 \\
+7 & 1,746 & 0,19 & 1,785 & 2,2 & 0/20 \\
+8 & 1,558 & 0,35 & 1,609 & 3,3 & 0/20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/fig_exacto_sa.png}
+\caption{Distancia media ponderada del método exacto y del SA según $p$ ($f=1{,}2$).}
+\label{fig:exacto_sa}
+\end{figure}
+
+\subsection{Origen de la brecha del SA}
+En $p=6$ el SA abre exactamente el conjunto óptimo, pero su valor es 1,2~\% mayor: la pérdida es solo de la asignación voraz. Para saber si el resto de la brecha viene de la búsqueda o de la evaluación, se calculó (a) el costo voraz del conjunto óptimo y (b) el costo del conjunto que halló el SA con asignación exacta (Tabla~\ref{tab:diag}).
+
+\begin{table}[t]
+\centering
+\caption{Diagnóstico de la brecha del SA (distancia media ponderada, km).}
+\label{tab:diag}
+\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$p$ & Óptimo & Voraz sobre & SA (voraz) & Conjunto SA con \\
+ & exacto & conj. óptimo & & asignación exacta \\
+\midrule
+4 & 3,440 & 3,671 & 3,634 & 3,634 \\
+6 & 2,495 & 2,525 & 2,525 & 2,495 \\
+7 & 1,746 & 1,789 & 1,785 & 1,776 \\
+8 & 1,558 & 1,621 & 1,609 & 1,609 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En $p=4,7,8$ el conjunto óptimo, evaluado con la asignación voraz, cuesta más que el conjunto que eligió el SA (3,671 frente a 3,634 en $p=4$). Es decir, el SA optimiza correctamente la función que se le dio, y el error está en que esa función, por la asignación voraz, no ordena los conjuntos igual que el costo real. Aun con asignación exacta, los conjuntos del SA no son óptimos en esos tres casos. En $p=3$ y $p=5$ ambas evaluaciones coinciden y el SA da el óptimo.
+
+\subsection{Instancias sintéticas de mayor tamaño}
+Para ver dónde cambia el resultado se generaron instancias con $n$ clientes ubicados al azar en un cuadrado de 30~km de lado, con demanda lognormal, $p=n/10$ y $f=1{,}2$, con límite de 60~s por método (Tabla~\ref{tab:escala}). La instancia de $n=150$ con semilla 11 es infactible, porque su mayor demanda (18\,153) supera la capacidad (18\,091), y se excluye. La brecha del exacto se mide frente a la cota de la relajación lineal, y la del SA frente a la mejor solución del exacto.
+
+\begin{table}[t]
+\centering
+\caption{Instancias sintéticas. $t$ en segundos; * indica que se agotó el límite de 60~s sin probar optimalidad. Brechas en \%: exacto frente a la cota lineal; SA frente al exacto.}
+\label{tab:escala}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}rrrrrrrrr@{}}
+\toprule
+$n$ & Sem. & $p$ & Exacto $t$ & Brecha & SA mejor & SA prom. & SA $t$ \\
+\midrule
+30 & 11 & 3 & 0,5 & 1,9 & 0,8 & 0,8 & 2,9 \\
+30 & 12 & 3 & 0,2 & 0,0 & 0,0 & 0,0 & 2,8 \\
+60 & 11 & 6 & 2,8 & 1,5 & 4,0 & 4,0 & 10,9 \\
+60 & 12 & 6 & 7,9 & 5,9 & 0,6 & 0,6 & 10,7 \\
+100 & 11 & 10 & 36,8 & 1,9 & 3,2 & 3,6 & 29,0 \\
+100 & 12 & 10 & 11,4 & 2,2 & 2,6 & 3,0 & 29,1 \\
+150 & 12 & 15 & 60,5* & 1,3 & 0,6 & 0,9 & 60,1 \\
+200 & 11 & 20 & 60,7* & 3,6 & 5,2 & 13,7 & 60,3 \\
+200 & 12 & 20 & 60,6* & 0,8 & 10,6 & 15,6 & 60,5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/fig_escala.png}
+\caption{Tiempo medio de cómputo según el número de clientes (escala logarítmica, solo instancias factibles).}
+\label{fig:escala}
+\end{figure}
+
+El exacto probó optimalidad hasta $n=100$ y, para $n\ge150$, entregó una solución cuya brecha frente a la cota lineal fue como máximo 3,6~\%. El SA no mejoró la solución del exacto en ninguna instancia: la brecha de su mejor corrida fue de 0,0 a 10,6~\%, y creció con $n$. En $n=200$ el SA agotó el límite antes de terminar su calendario de enfriamiento, por lo que su resultado está truncado.
+
+\section{Análisis de sensibilidad}
+\subsection{Parámetros $p$ y capacidad}
+Se resolvió el modelo exacto para $p\in\{3,\dots,8\}$ y $f\in\{1{,}1;\,1{,}2;\,1{,}5;\,2{,}0\}$ (24 configuraciones, una infactible: $p=8$, $f=1{,}1$, pues $Q=1\,102\,527$ es menor que la población de Suba, 1\,124\,692). La Fig.~\ref{fig:sens} muestra el valor objetivo y la Tabla~\ref{tab:frec} cuántas veces abre cada localidad en las 23 configuraciones factibles.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/fig_sensibilidad.png}
+\caption{Distancia media ponderada del óptimo según $p$ y el factor de capacidad $f$.}
+\label{fig:sens}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Frecuencia de apertura en las 23 configuraciones factibles.}
+\label{tab:frec}
+\small
+\begin{tabular}{@{}lc@{\hspace{1.2em}}lc@{}}
+\toprule
+Localidad & Veces & Localidad & Veces \\
+\midrule
+Kennedy & 23 & Rafael Uribe Uribe & 3 \\
+Suba & 23 & Usme & 3 \\
+Ciudad Bolívar & 23 & Barrios Unidos & 2 \\
+Engativá & 17 & Tunjuelito & 1 \\
+Antonio Nariño & 13 & & \\
+Bosa & 8 & & \\
+Usaquén & 8 & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Distancia media ponderada del óptimo (km) según $p$ y el factor de capacidad $f$. ``--'': infactible.}
+\label{tab:sens}
+\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+$f$ & $p=3$ & $p=4$ & $p=5$ & $p=6$ & $p=7$ & $p=8$ \\
+\midrule
+1,1 & 4,159 & 3,592 & 3,071 & 2,736 & 2,048 & -- \\
+1,2 & 4,159 & 3,440 & 2,640 & 2,495 & 1,746 & 1,558 \\
+1,5 & 4,159 & 3,358 & 2,579 & 2,089 & 1,594 & 1,226 \\
+2,0 & 4,159 & 3,358 & 2,579 & 2,028 & 1,594 & 1,167 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La capacidad pesa más cuanto mayor es $p$ y menor la holgura. Con $p=3$ el valor es el mismo para todo $f$, porque la capacidad nunca limita. Con $p=5$, subir $f$ de 1,1 a 1,2 reduce la distancia media 14,0~\%, de 1,2 a 1,5 solo 2,3~\% y de 1,5 a 2,0 nada. Con $p=8$, de 1,2 a 1,5 la reduce 21,3~\% y de 1,5 a 2,0 todavía 4,8~\%. Es decir, hay un punto de rendimientos decrecientes en la holgura, y con más puntos ese punto está más lejos.
+
+Kennedy, Suba y Ciudad Bolívar abren en todas, de modo que su decisión no depende de $p$ ni de la capacidad. Kennedy y Suba son las dos localidades más pobladas, y Ciudad Bolívar, la cuarta, ancla el sur de la ciudad. El resto cambia. Con $p=5$, pasar de $f=1{,}2$ a $f=1{,}1$ sustituye Antonio Nariño por Tunjuelito y sube la distancia media de 2,640 a 3,071~km (16~\%). Pasar de $f=1{,}2$ a $f=1{,}5$ no cambia el conjunto abierto de $p=5$, pero sí el de $p=4$ (Engativá sale y entra Antonio Nariño) y el de $p=6$ y $p=7$. Más holgura que $f=1{,}5$ no cambia la decisión: entre $f=1{,}5$ y $f=2{,}0$ el conjunto abierto es el mismo para todo $p$, y solo baja la distancia en $p=6$ y $p=8$.
+
+\subsection{Demanda}
+Con $p=5$ y la capacidad fija en su valor base, se escaló la demanda (Tabla~\ref{tab:dem}). Hasta $\times1{,}0$ el conjunto abierto no cambia; con $\times1{,}1$ la capacidad se queda corta y entra Tunjuelito en lugar de Antonio Nariño, con un aumento de 16~\% en la distancia media. Con $\times1{,}2$, la capacidad total es exactamente igual a la demanda total ($5Q=1{,}2\,W$), de modo que no hay holgura alguna y encontrar una asignación factible equivale a un empaquetado perfecto: CBC no resolvió el caso en 60~s. Con $\times1{,}3$ es infactible.
+
+\begin{table}[t]
+\centering
+\caption{Sensibilidad a la escala de la demanda ($p=5$, capacidad fija).}
+\label{tab:dem}
+\small
+\begin{tabular}{@{}rll@{}}
+\toprule
+Escala & Resultado & Dist. media (km) \\
+\midrule
+0,8 & óptimo, mismo conjunto & 2,579 \\
+0,9 & óptimo, mismo conjunto & 2,640 \\
+1,0 & óptimo (base) & 2,640 \\
+1,1 & óptimo, cambia 1 localidad & 3,071 \\
+1,2 & sin solución en 60~s & -- \\
+1,3 & infactible & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Precios sombra}
+El dual de la restricción \eqref{eq:card} en la relajación lineal da el cambio marginal de la distancia media por agregar un punto: $-0{,}90$, $-0{,}85$, $-0{,}55$, $-0{,}59$, $-0{,}54$ y $-0{,}43$~km para $p=3,\dots,8$. Los valores del problema entero no siguen esa curva: pasar de $p=4$ a $p=5$ reduce 0,80~km, de 5 a 6 solo 0,15~km, de 6 a 7 0,75~km y de 7 a 8 0,19~km. El precio sombra de la relajación sirve como orden de magnitud, pero no predice la ganancia real de un punto adicional, porque en un problema entero no hay variación continua del número de puntos.
+
+\section{Discusión}
+\emph{Frente a la literatura.} Gonz\'alez et al. \cite{Gonzalez2025}, Yang et al. \cite{Yang2021} y Yakici y Karatas \cite{Yakici2025} reportan que el exacto se agota en instancias grandes y que las metaheurísticas ganan. En nuestras pruebas, con CBC y 60~s, el exacto fue igual o mejor que el SA en todas las instancias hasta 200 clientes. Lo más probable es que la diferencia venga de la escala y del tiempo: aquellos trabajos usan límites de horas e instancias con cientos de puntos, o con estructuras más complejas (ruteo, dos niveles), donde el modelo exacto crece mucho más que una $p$-mediana. Coincidimos con \cite{Yue2024} y \cite{Hiassat2017} en que el resultado depende del tamaño y de que el exacto puede ganar en tamaños pequeños y medianos. No podemos afirmar que el SA nunca supere al exacto: no probamos más allá de $n=200$ ni límites mayores, y el SA de $n=200$ quedó truncado por el tiempo.
+
+\emph{Calidad de la metaheurística.} La pérdida del SA se debe sobre todo a la evaluación voraz. Un SA que reasigne con un subproblema exacto pequeño, o que aplique una mejora local de la asignación, probablemente reduciría la brecha, aunque a mayor costo por iteración; no se probó.
+
+\emph{Facilidad de uso.} El modelo exacto se escribe en pocas líneas, es declarativo y entrega una cota que mide la calidad. El SA exige elegir temperatura, enfriamiento, vecindario y tratamiento de la factibilidad, y no da garantía. En contrapartida, no depende de un solver y su costo por iteración es bajo. La Tabla~\ref{tab:comp} resume la comparación en los tres criterios del proyecto.
+
+\begin{table}[t]
+\centering
+\caption{Comparación de los dos métodos. Las líneas de código cuentan solo la función principal.}
+\label{tab:comp}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Criterio & Exacto (CBC) & SA \\
+\midrule
+Calidad, 20 localidades & Óptimo en 6 de 6 & Valor óptimo en 2 de 6; brecha 0,0 a 5,6~\% \\
+Calidad, $n\le200$ & Óptimo probado hasta $n=100$; brecha $\le3{,}6$~\% frente a la cota & Brecha 0,0 a 10,6~\% (mejor corrida) \\
+Tiempo, 20 localidades & 0,05 a 0,35 s & $\approx1{,}2$ s \\
+Tiempo, $n=100$ & 11 a 37 s & $\approx29$ s \\
+Garantía & Óptimo probado o cota & Ninguna \\
+Parámetros a calibrar & Ninguno (límite de tiempo) & Seis: $T_0$, $\alpha$, $L$, $T_f$, penalización, vecindario \\
+Líneas de código & $\approx35$ & $\approx58$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Validez de los resultados.} Hay cuatro amenazas. Primero, la capacidad es un supuesto: con otro criterio (por ejemplo, capacidad proporcional a la infraestructura existente) la decisión cambiaría, como muestra la sensibilidad a $f$. Segundo, las distancias son euclidianas entre puntos de referencia y no tiempos de viaje por la malla vial, lo que puede alterar qué localidad conviene abrir cuando varias están a distancias similares. Tercero, la comparación de tiempos depende del equipo, del solver (CBC es más lento que los solvers comerciales usados en \cite{Gonzalez2025,Yang2021,Yakici2025}) y de la implementación del SA en Python; un SA en un lenguaje compilado sería más rápido por iteración. Cuarto, las instancias sintéticas son pocas (dos por tamaño) y el SA usó 5 semillas, de modo que las diferencias pequeñas, como las de $n=30$, no son concluyentes.
+
+\emph{Decisión.} La parte robusta de la decisión son tres localidades (Kennedy, Suba, Ciudad Bolívar); el resto depende de cuántos puntos se abran y de cuánta holgura de capacidad haya. Para quien decide, la capacidad por punto importa tanto como $p$.
+
+\emph{Recomendaciones para quien decide.} Para una red de hasta unas pocas decenas de puntos candidatos, como las 20 localidades, conviene usar el modelo exacto: es rápido, da el óptimo y permite repetir el análisis para muchos escenarios en segundos. Antes de fijar $p$, vale la pena revisar la curva de la Tabla~\ref{tab:sens}, porque el beneficio de un punto adicional es irregular (0,80~km al pasar de 4 a 5 puntos y 0,15~km al pasar de 5 a 6). Y como la holgura de capacidad cambia la decisión y el costo más que muchos otros parámetros, debe fijarse con criterio y no por defecto. Si la instancia crece a cientos de candidatos o a modelos con ruteo o incertidumbre, el SA con una asignación mejor que la voraz es una alternativa que no se descarta con estos resultados.
+
+\section{Conclusiones}
+\begin{enumerate}
+\item En las 20 localidades el método exacto resuelve el modelo en menos de 0,4~s y es la referencia natural. El SA, con asignación voraz, lo iguala en 2 de 6 valores de $p$ y queda entre 1,2~\% y 5,6~\% por encima en los demás.
+\item La brecha del SA proviene de la asignación voraz y no de la búsqueda: el SA minimiza bien la función que se le da, pero esa función no ordena los conjuntos igual que el costo real.
+\item En instancias sintéticas de hasta 200 clientes y 60~s, el exacto no fue superado: obtuvo el óptimo probado hasta 100 clientes y una solución con brecha de a lo sumo 3,6~\% frente a la cota lineal hasta 200. Esto contradice la ventaja de las metaheurísticas que reportan otros trabajos con instancias y tiempos mayores.
+\item Kennedy, Suba y Ciudad Bolívar abren en las 23 configuraciones factibles; reducir la holgura de capacidad de $f=1{,}2$ a $f=1{,}1$ cambia una localidad y encarece la solución 16~\%, y una holgura nula vuelve el problema muy difícil para el solver.
+\end{enumerate}
+\emph{Limitaciones y trabajo futuro.} Las cifras de población y de coordenadas no provienen directamente del DANE y las distancias son en línea recta, no por la malla vial; la capacidad por punto es un supuesto; las instancias sintéticas no reflejan la geografía real. Como trabajo futuro: usar proyecciones oficiales y distancias por vías, probar instancias con barrios o UPZ, mejorar la asignación dentro del SA, añadir un algoritmo genético y comparar con límites de tiempo mayores.
+
+\appendices
+\section{Matriz de literatura}
+La Tabla~\ref{tab:matriz} resume los nueve artículos revisados: el problema que resuelven, cómo lo modelan, el método, los datos y su conclusión principal.
+
+\begin{table*}[t]
+\centering
+\caption{Matriz de literatura.}
+\label{tab:matriz}
+\footnotesize
+\begin{tabular}{@{}p{0.04\textwidth}p{0.17\textwidth}p{0.14\textwidth}p{0.2\textwidth}p{0.14\textwidth}p{0.23\textwidth}@{}}
+\toprule
+Ref. & Problema & Modelo & Método & Datos & Conclusión \\
+\midrule
+\cite{Gonzalez2025} & Rutas periódicas de recolección de residuos y localización capacitada & MILP unificado de ruteo y localización & Gurobi 10.0.2 (límite 2~h), GA y SA con cromosoma mixto, 30 corridas & Datos de campo de Bahía Blanca (Argentina), hasta 163 puntos & Las metaheurísticas dan soluciones factibles donde el exacto no es aplicable \\
+\cite{Yang2021} & Localización con varios proveedores y capacidades (generaliza la $p$-mediana capacitada) & MIP con variables binarias & Algoritmo bi-nivel: GA externo y Gurobi 9.1.1 interno, contra Gurobi solo & Caso de diseño de red de almacenes & El híbrido logra 1028,09~km en 21\,525~s; Gurobi 1043,84~km con brecha de 8,46~\% a 8,83~\% \\
+\cite{Bhattacharjee2023} & Localización de hubs de mediana con asignación única & Mediana jerárquica & GA refinado frente a CPLEX, SA e ILS & Conjunto de referencia CAB & El GA mejora a las otras metaheurísticas en más del 88~\% de los casos \\
+\cite{Yakici2025} & Diseño de red de dos niveles con cobertura gradual y cooperativa & Localización bi-nivel con presupuesto & Colonia de hormigas contra Gurobi 9.1.1 y GA & Instancias sintéticas, 12 por conjunto & En 9 de 12 instancias el exacto no halló solución factible en 2 a 3~h; la heurística tardó 0,1 a 0,4~h \\
+\cite{Lei2026} & Ubicación de asientos públicos para adultos mayores & Localización robusta con incertidumbre (Wasserstein) & Voraz de dos etapas y SA robusto, contra Gurobi & Conjuntos sintéticos, hasta 200 nodos & Reduce 66~\% el tiempo con brecha menor a 3~\%; incluye sensibilidad \\
+\cite{Yue2024} & Estaciones de patinetes eléctricos compartidos & Cobertura máxima con tolerancia de distancia & RL profundo, Gurobi y GA & 596\,504 viajes en Chicago & Gurobi da el mejor objetivo (74,21); el RL queda cerca (73,10) y es más de 20 veces más rápido \\
+\cite{Alamatsaz2022} & Localización-ruteo verde con capacidades y demanda incierta & MIP estocástico multiobjetivo & GA (MATLAB) y NSGA-II, comparado con CPLEX en ejemplos pequeños & Distribuidora de medicamentos en Isfahán (Irán) & Soluciones eficientes frente al exacto, con sensibilidad de parámetros \\
+\cite{Hiassat2017} & Localización-inventario-ruteo de productos perecederos & Entero: bodegas, inventario y rutas & GA comparado con CPLEX en GAMS & Instancias al azar (10 a 100 minoristas) & La brecha es alta en instancias pequeñas y baja en medianas \\
+\cite{Kadri2020} & Estaciones de carga rápida para vehículos eléctricos & Programación entera estocástica multietapa con árbol de escenarios & Descomposición de Benders (exacto) y GA, contra un solver estándar & -- & Ambos métodos funcionan bien frente al solver; el modelo estocástico aporta más que el determinista \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Código y reproducibilidad}
+El código (\texttt{pmediana.py}, \texttt{experimentos.py}, \texttt{diagnostico.py}, \texttt{make\_figs.py}), los resultados en CSV y las figuras están disponibles en \url{https://github.com/YamidGT/Localizaci-n-de-puntos-de-vacunaci-n-en-Bogot---Proyecto-optimizaci-n}.
+
+\begin{thebibliography}{99}
+\bibitem{Gonzalez2025} B. Gonz\'alez, D. Rossit, M. Frutos, and M. M\'endez, ``Modeling and solving an integrated periodic vehicle routing and capacitated facility location problem in the context of solid waste collection,'' \emph{Ann. Oper. Res.}, vol. 350, no. 3, pp. 979--1015, 2025, doi: 10.1007/s10479-025-06626-4.
+\bibitem{Yang2021} K. Yang, R. Wang, H. He, X. Yang, and G. Zhang, ``Multi-supply multi-capacitated $p$-median location optimization via a hybrid bi-level intelligent algorithm,'' \emph{Comput. Ind. Eng.}, vol. 160, art. 107584, 2021, doi: 10.1016/j.cie.2021.107584.
+\bibitem{Bhattacharjee2023} A. K. Bhattacharjee and A. Mukhopadhyay, ``An improved genetic algorithm with local refinement for solving hierarchical single-allocation hub median facility location problem,'' \emph{Soft Comput.}, vol. 27, no. 3, pp. 1493--1509, 2023, doi: 10.1007/s00500-022-07448-3.
+\bibitem{Yakici2025} E. Yakici and M. Karatas, ``Ant Colony Optimization for solving large-scale bi-level network design problems,'' \emph{Comput. Ind. Eng.}, vol. 204, art. 111077, 2025, doi: 10.1016/j.cie.2025.111077.
+\bibitem{Lei2026} B. Lei, X. Wu, T. Wang, and W. Xue, ``Robust optimization for age-friendly facility location problem,'' \emph{J. Syst. Sci. Syst. Eng.}, vol. 35, no. 3, pp. 310--340, 2026, doi: 10.1007/s11518-026-5741-9.
+\bibitem{Yue2024} J. Yue, Y. Long, S. Wang, and H. Liang, ``Optimization of shared electric scooter deployment stations based on distance tolerance,'' \emph{ISPRS Int. J. Geo-Inf.}, vol. 13, no. 5, art. 147, 2024, doi: 10.3390/ijgi13050147.
+\bibitem{Alamatsaz2022} K. Alamatsaz, A. Ahmadi, and S. M. J. Mirzapour Al-e-hashem, ``A multiobjective model for the green capacitated location-routing problem considering drivers' satisfaction and time window with uncertain demand,'' \emph{Environ. Sci. Pollut. Res.}, vol. 29, no. 4, pp. 5052--5071, 2022, doi: 10.1007/s11356-021-15907-x.
+\bibitem{Hiassat2017} A. Hiassat, A. Diabat, and I. Rahwan, ``A genetic algorithm approach for location-inventory-routing problem with perishable products,'' \emph{J. Manuf. Syst.}, vol. 42, pp. 93--103, 2017, doi: 10.1016/j.jmsy.2016.10.004.
+\bibitem{Kadri2020} A. A. Kadri, R. Perrouault, M. K. Boujelben, and C. Gicquel, ``A multi-stage stochastic integer programming approach for locating electric vehicle charging stations,'' \emph{Comput. Oper. Res.}, vol. 117, art. 104888, 2020, doi: 10.1016/j.cor.2020.104888.
+\bibitem{Kirkpatrick1983} S. Kirkpatrick, C. D. Gelatt, Jr., and M. P. Vecchi, ``Optimization by simulated annealing,'' \emph{Science}, vol. 220, no. 4598, pp. 671--680, 1983, doi: 10.1126/science.220.4598.671.
+\bibitem{Wolsey2020} L. A. Wolsey, \emph{Integer Programming}, 2nd ed. Hoboken, NJ, USA: Wiley, 2020.
+\bibitem{Talbi2009} E.-G. Talbi, \emph{Metaheuristics: From Design to Implementation}. Hoboken, NJ, USA: Wiley, 2009.
+\end{thebibliography}
+
+\end{document}
